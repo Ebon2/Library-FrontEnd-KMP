@@ -1,0 +1,4 @@
+<resources>
+    <string name="appName">Jetpack Compose Multiplatform Test</string>
+    <string name="baseUrl">Jetpack Compose Multiplatform Test</string>
+</resources>

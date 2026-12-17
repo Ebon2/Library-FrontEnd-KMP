@@ -1,0 +1,1220 @@
+openapi: 3.0.1
+info:
+  title: Library Management API
+  description: "API REST para la gestión de catálogo de libros (físicos y digitales),\
+    \ usuarios y préstamos."
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+  description: Servidor Local
+tags:
+- name: Loans
+  description: "Endpoints for users to request, view, return, and cancel book loans"
+- name: Books
+  description: Endpoints for searching and retrieving book catalog details
+- name: Admin - Books
+  description: Administrative endpoints for managing the library book catalog and
+    inventory
+- name: Admin - Users
+  description: Administrative endpoints for managing user accounts and privileges
+- name: Users
+  description: Endpoints for user registration and authenticated profile retrieval
+- name: Admin - Loans
+  description: Administrative endpoints for inspecting and managing all library book
+    loans
+paths:
+  /api/admin/books/{id}:
+    get:
+      tags:
+      - Admin - Books
+      summary: Get book administrative details by ID
+      description: "Retrieves full administrative information for a specific book,\
+        \ including total inventory, active loans, available items, and format-specific\
+        \ metadata."
+      operationId: findBookByIdAdmin
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the book
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Book administrative details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAdminView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: Book not found
+      security:
+      - basicAuth: []
+    put:
+      tags:
+      - Admin - Books
+      summary: Update an existing book by ID
+      description: "Updates the metadata, inventory count, and format-specific details\
+        \ of an existing book. Exactly one of `physicalDetails` or `digitalDetails`\
+        \ must be provided."
+      operationId: updateById
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the book to update
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookRequest"
+        required: true
+      responses:
+        "200":
+          description: Book updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAdminView"
+        "400":
+          description: Invalid request payload or mutually exclusive physical/digital
+            details violated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: Book not found
+      security:
+      - basicAuth: []
+    delete:
+      tags:
+      - Admin - Books
+      summary: Delete a book by ID
+      description: Permanently removes a book from the library catalog by its unique
+        identifier.
+      operationId: deleteById
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the book to delete
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "204":
+          description: Book deleted successfully
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: Book not found
+      security:
+      - basicAuth: []
+  /api/users:
+    post:
+      tags:
+      - Users
+      summary: Register a new user
+      description: Creates a new user account in the library system with standard
+        user privileges.
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: User registered successfully
+          headers:
+            Location:
+              description: URI to retrieve the newly created user's profile
+              style: simple
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserView"
+        "400":
+          description: Invalid request payload or validation constraint violated
+        "409":
+          description: Conflict - Username or email address is already registered
+  /api/loans:
+    post:
+      tags:
+      - Loans
+      summary: Create a new book loan
+      description: Registers a new book loan for the currently authenticated user
+        if copies are available.
+      operationId: createLoan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLoanRequest"
+        required: true
+      responses:
+        "201":
+          description: Loan created successfully
+          headers:
+            Location:
+              description: URI of the newly created loan resource
+              style: simple
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanView"
+        "400":
+          description: Invalid request payload or book unavailable for loan
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "404":
+          description: Book not found
+      security:
+      - basicAuth: []
+  /api/admin/books:
+    get:
+      tags:
+      - Admin - Books
+      summary: List all books
+      description: Retrieves a complete summary list of all physical and digital books
+        registered in the catalog.
+      operationId: findAllBooksAdmin
+      responses:
+        "200":
+          description: Book list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookBasicView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+      security:
+      - basicAuth: []
+    post:
+      tags:
+      - Admin - Books
+      summary: Create a new book
+      description: "Registers a new physical or digital book in the catalog. Exactly\
+        \ one of `physicalDetails` or `digitalDetails` must be provided, never both."
+      operationId: createBookAdmin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookRequest"
+        required: true
+      responses:
+        "201":
+          description: Book created successfully
+          headers:
+            Location:
+              description: URI of the newly created book resource
+              style: simple
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAdminView"
+        "400":
+          description: Invalid request payload or mutually exclusive physical/digital
+            details violated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+      security:
+      - basicAuth: []
+  /api/admin/books/batch:
+    post:
+      tags:
+      - Admin - Books
+      summary: Create multiple books in batch
+      description: "Registers a batch of physical and/or digital books in a single\
+        \ request. Each entry must specify either `physicalDetails` or `digitalDetails`,\
+        \ never both."
+      operationId: createBookBatchAdmin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/CreateBookRequest"
+        required: true
+      responses:
+        "201":
+          description: Books created successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookAdminView"
+        "400":
+          description: Invalid request payload or one or more items have ambiguous
+            physical/digital details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+      security:
+      - basicAuth: []
+  /api/loans/return/{id}:
+    patch:
+      tags:
+      - Loans
+      summary: Return a borrowed book
+      description: Updates the status of an active loan to returned and restores book
+        inventory availability.
+      operationId: returnLoan
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the loan being returned
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Book returned and loan updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanView"
+        "400":
+          description: Loan is not in an active returnable state
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - User does not own this loan
+        "404":
+          description: Loan not found
+      security:
+      - basicAuth: []
+  /api/loans/delete/{loanId}:
+    patch:
+      tags:
+      - Loans
+      summary: Cancel or soft-delete a loan
+      description: Marks an existing loan as cancelled/deleted by its unique identifier.
+      operationId: deleteLoanById
+      parameters:
+      - name: loanId
+        in: path
+        description: Unique identifier of the loan to cancel/delete
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Loan cancelled/deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanView"
+        "400":
+          description: Loan cannot be cancelled in its current state
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - User does not own this loan
+        "404":
+          description: Loan not found
+      security:
+      - basicAuth: []
+  /api/admin/users/{id}:
+    get:
+      tags:
+      - Admin - Users
+      summary: Get user by ID
+      description: Retrieves detailed administrative information for a specific user
+        by their unique identifier.
+      operationId: getUser
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the user
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: User retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: User not found
+      security:
+      - basicAuth: []
+    delete:
+      tags:
+      - Admin - Users
+      summary: Delete user by ID
+      description: Permanently removes a user account from the system.
+      operationId: deleteUser
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the user to delete
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "204":
+          description: User deleted successfully
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: User not found
+      security:
+      - basicAuth: []
+    patch:
+      tags:
+      - Admin - Users
+      summary: Update user administrator status
+      description: Grants or revokes administrator privileges for a specific user.
+      operationId: setAdmin
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the target user
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAdminRequest"
+        required: true
+      responses:
+        "200":
+          description: User administrator status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserView"
+        "400":
+          description: Invalid request payload
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: User not found
+      security:
+      - basicAuth: []
+  /api/users/me:
+    get:
+      tags:
+      - Users
+      summary: Get current authenticated user profile
+      description: Retrieves the profile details of the currently authenticated user
+        based on their security credentials.
+      operationId: login
+      responses:
+        "200":
+          description: Authenticated user profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserView"
+        "401":
+          description: Unauthorized - Missing or invalid authentication credentials
+        "404":
+          description: User profile not found
+      security:
+      - basicAuth: []
+  /api/loans/{id}:
+    get:
+      tags:
+      - Loans
+      summary: Get loan details by ID
+      description: Retrieves detailed information for a specific loan by its unique
+        identifier.
+      operationId: getDetails
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the loan
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Loan details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - User does not have access to this loan
+        "404":
+          description: Loan not found
+      security:
+      - basicAuth: []
+  /api/loans/my-loans:
+    get:
+      tags:
+      - Loans
+      summary: Get current user's loans
+      description: Retrieves all book loans associated with the currently authenticated
+        user.
+      operationId: getMyLoans
+      responses:
+        "200":
+          description: User loans retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LoanView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+      security:
+      - basicAuth: []
+  /api/books:
+    get:
+      tags:
+      - Books
+      summary: Search books by title and optional format types
+      description: "Retrieves a list of matching books filtered by title and optionally\
+        \ restricted to specific book formats (e.g., PHYSICAL, DIGITAL)."
+      operationId: searchBooks
+      parameters:
+      - name: title
+        in: query
+        description: Book title or partial title to search for
+        required: true
+        schema:
+          type: string
+        example: Clean Architecture
+      - name: types
+        in: query
+        description: "Optional list of book format types to filter results (e.g.,\
+          \ PHYSICAL, DIGITAL)"
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+        example:
+        - PHYSICAL
+        - DIGITAL
+      responses:
+        "200":
+          description: Books matching the search criteria retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookBasicView"
+        "400":
+          description: Missing or invalid query parameters
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+      security:
+      - basicAuth: []
+  /api/books/{id}:
+    get:
+      tags:
+      - Books
+      summary: Get book details by ID
+      description: "Retrieves full public details of a specific book, including availability\
+        \ and format-specific metadata."
+      operationId: getBookById
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the book
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Book details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "404":
+          description: Book not found
+      security:
+      - basicAuth: []
+  /api/admin/users:
+    get:
+      tags:
+      - Admin - Users
+      summary: List all registered users
+      description: Retrieves a complete list of all registered user accounts with
+        administrative metadata.
+      operationId: getAll
+      responses:
+        "200":
+          description: List of users retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUserView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+      security:
+      - basicAuth: []
+  /api/admin/loans:
+    get:
+      tags:
+      - Admin - Loans
+      summary: List all loans
+      description: Retrieves a complete list of all book loans across all users in
+        the system.
+      operationId: getAllLoans
+      responses:
+        "200":
+          description: List of loans retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LoanView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+      security:
+      - basicAuth: []
+  /api/admin/loans/{loanId}:
+    get:
+      tags:
+      - Admin - Loans
+      summary: Get loan administrative details by ID
+      description: "Retrieves full administrative details for a specific loan, including\
+        \ user and book identifiers."
+      operationId: getLoanById
+      parameters:
+      - name: loanId
+        in: path
+        description: Unique identifier of the loan
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Loan administrative details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanAdminView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: Loan not found
+      security:
+      - basicAuth: []
+  /api/admin/loans/user/{username}:
+    get:
+      tags:
+      - Admin - Loans
+      summary: Get all loans by username
+      description: Retrieves all book loans associated with a specific user identified
+        by their username.
+      operationId: getAllLoansByUsername
+      parameters:
+      - name: username
+        in: path
+        description: Unique username of the member
+        required: true
+        schema:
+          type: string
+        example: jrojas_dev
+      responses:
+        "200":
+          description: User loans retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LoanView"
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: User not found
+      security:
+      - basicAuth: []
+  /api/admin/loans/{id}:
+    delete:
+      tags:
+      - Admin - Loans
+      summary: Permanently delete a loan by ID
+      description: Hard-deletes a loan record from the system by its unique identifier.
+      operationId: removeLoanById
+      parameters:
+      - name: id
+        in: path
+        description: Unique identifier of the loan to delete
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "204":
+          description: Loan deleted successfully
+        "401":
+          description: Unauthorized - Invalid or missing Basic Auth credentials
+        "403":
+          description: Forbidden - Administrator privileges required
+        "404":
+          description: Loan not found
+      security:
+      - basicAuth: []
+components:
+  schemas:
+    Digital:
+      required:
+      - format
+      - sizeMb
+      - typography
+      type: object
+      properties:
+        sizeMb:
+          minimum: 0.0
+          type: number
+          description: File size of the digital book in megabytes (MB)
+          format: float
+          example: 4.5
+        format:
+          type: string
+          description: "File format of the digital book (e.g., PDF, EPUB)"
+          enum:
+          - PDF
+          - WORD
+          - TXT
+          - EPUB
+          - MOBI
+        typography:
+          type: string
+          description: Primary font or typography used in the digital edition
+          example: Garamond
+      description: Details specific to a digital book edition
+    Physical:
+      required:
+      - dedicatory
+      - pages
+      - pasteType
+      type: object
+      properties:
+        pasteType:
+          type: string
+          description: Binding or cover type of the physical book
+          enum:
+          - SOFT
+          - HARD
+        pages:
+          minimum: 0
+          type: integer
+          description: Total number of pages in the book
+          format: int32
+          example: 350
+        dedicatory:
+          type: string
+          description: Dedication note or inscription included in the physical copy
+          example: "To my family, for their endless support."
+      description: Details specific to a physical book edition
+    UpdateBookRequest:
+      required:
+      - author
+      - publicationDate
+      - title
+      - totalAccount
+      type: object
+      properties:
+        title:
+          minLength: 1
+          type: string
+          description: Title of the book
+          example: "Clean Architecture: A Craftsman's Guide to Software Structure\
+            \ and Design"
+        author:
+          minLength: 1
+          type: string
+          description: Full name of the book's author
+          example: Robert C. Martin
+        publicationDate:
+          type: string
+          description: Original publication date of the book
+          format: date
+          example: 2017-09-20
+        totalAccount:
+          minimum: 0
+          type: integer
+          description: Total number of copies available in the library inventory
+          format: int32
+          example: 15
+        digitalDetails:
+          $ref: "#/components/schemas/Digital"
+        physicalDetails:
+          $ref: "#/components/schemas/Physical"
+      description: Request payload for updating an existing book's information and
+        format details
+    BookAdminView:
+      required:
+      - activeLoans
+      - author
+      - availableItems
+      - id
+      - publicationDate
+      - title
+      - totalAccount
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the book
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        title:
+          type: string
+          description: Title of the book
+          example: Clean Architecture
+        author:
+          type: string
+          description: Full name of the book's author
+          example: Robert C. Martin
+        publicationDate:
+          type: string
+          description: Original publication date of the book
+          format: date
+          example: 2017-09-20
+        totalAccount:
+          minimum: 0
+          type: integer
+          description: Total number of copies registered in the library inventory
+          format: int32
+          example: 10
+        activeLoans:
+          minimum: 0
+          type: integer
+          description: Number of copies currently checked out on active loans
+          format: int32
+          example: 2
+        availableItems:
+          minimum: 0
+          type: integer
+          description: Number of copies currently available for loan
+          format: int32
+          example: 8
+        physicalDetails:
+          $ref: "#/components/schemas/Physical"
+        digitalDetails:
+          $ref: "#/components/schemas/Digital"
+      description: "Administrative response representation of a book, including full\
+        \ inventory metrics, active loans, and format-specific details"
+    ErrorResponse:
+      required:
+      - error
+      - message
+      - path
+      - status
+      - timestamp
+      type: object
+      properties:
+        status:
+          type: integer
+          description: HTTP status code of the error
+          format: int32
+          example: 400
+        error:
+          type: string
+          description: Short HTTP status reason phrase
+          example: Bad Request
+        message:
+          type: string
+          description: Human-readable description explaining the cause of the error
+          example: Validation failed for one or more fields
+        path:
+          type: string
+          description: Request URI path where the error occurred
+          example: /api/admin/books
+        timestamp:
+          type: string
+          description: UTC timestamp when the error occurred
+          format: date-time
+          example: 2026-11-22T22:55:00Z
+        validationErrors:
+          type: object
+          additionalProperties:
+            type: string
+            description: "Map of field-level validation errors (field name to error\
+              \ message), present only on validation failures"
+            example: "{\"title\":\"must not be blank\",\"totalAccount\":\"must be\
+              \ greater than or equal to 0\"}"
+          description: "Map of field-level validation errors (field name to error\
+            \ message), present only on validation failures"
+          example:
+            title: must not be blank
+            totalAccount: must be greater than or equal to 0
+      description: Standardized error response payload returned when an API request
+        fails
+    RegisterRequest:
+      required:
+      - email
+      - rawPassword
+      - userName
+      type: object
+      properties:
+        userName:
+          minLength: 1
+          type: string
+          description: Unique username chosen by the user
+          example: jrojas_dev
+        email:
+          minLength: 1
+          type: string
+          description: Valid email address for account verification and notifications
+          format: email
+          example: juan.rojas@example.com
+        rawPassword:
+          minLength: 1
+          type: string
+          description: Plain-text password for the account
+          format: password
+          example: Str0ngP@ssw0rd!
+      description: Request payload for registering a new user in the library system
+    UserView:
+      required:
+      - email
+      - id
+      - isAdmin
+      - userName
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the user
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        userName:
+          type: string
+          description: Unique username of the user
+          example: jrojas_dev
+        email:
+          type: string
+          description: Registered email address of the user
+          format: email
+          example: juan.rojas@example.com
+        isAdmin:
+          type: boolean
+          description: Indicates whether the user holds administrator privileges
+          example: false
+      description: Response representation of a registered user
+    CreateLoanRequest:
+      required:
+      - bookId
+      type: object
+      properties:
+        bookId:
+          type: string
+          description: Unique identifier of the book to be borrowed
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+      description: Request payload for creating a new book loan
+    LoanView:
+      required:
+      - bookTitle
+      - creationDate
+      - id
+      - state
+      - userName
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the loan
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        userName:
+          type: string
+          description: Username of the member who borrowed the book
+          example: jrojas_dev
+        bookTitle:
+          type: string
+          description: Title of the borrowed book
+          example: Clean Architecture
+        state:
+          type: string
+          description: Current status of the loan
+          enum:
+          - ACTIVE
+          - RETURNED
+          - DELETED
+        creationDate:
+          type: string
+          description: Date when the loan was registered
+          format: date
+          example: 2026-11-22
+      description: Response representation of a book loan record
+    CreateBookRequest:
+      required:
+      - author
+      - publicationDate
+      - title
+      - totalAccount
+      type: object
+      properties:
+        title:
+          minLength: 1
+          type: string
+          description: Full title of the book
+          example: Clean Architecture
+        author:
+          minLength: 1
+          type: string
+          description: Full name of the primary author
+          example: Robert C. Martin
+        publicationDate:
+          type: string
+          description: Original publication date of the book
+          format: date
+          example: 2017-09-20
+        totalAccount:
+          minimum: 0
+          type: integer
+          description: Total number of copies available in the library inventory
+          format: int32
+          example: 10
+        physicalDetails:
+          $ref: "#/components/schemas/Physical"
+        digitalDetails:
+          $ref: "#/components/schemas/Digital"
+      description: Request payload for registering a new physical or digital book
+    SetAdminRequest:
+      required:
+      - isAdmin
+      type: object
+      properties:
+        isAdmin:
+          type: boolean
+          description: Flag indicating whether administrator privileges should be
+            granted (true) or revoked (false)
+          example: true
+      description: Request payload for updating a user's administrator privileges
+    AdminUserView:
+      required:
+      - email
+      - id
+      - isAdmin
+      - userName
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the user
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        userName:
+          type: string
+          description: Unique username of the user
+          example: jrojas_dev
+        email:
+          type: string
+          description: Registered email address of the user
+          format: email
+          example: juan.rojas@example.com
+        isAdmin:
+          type: boolean
+          description: Indicates whether the user holds administrator privileges
+          example: true
+      description: Administrative response representation of a user account
+    BookBasicView:
+      required:
+      - author
+      - id
+      - title
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the book
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        title:
+          type: string
+          description: Title of the book
+          example: Clean Architecture
+        author:
+          type: string
+          description: Full name of the book's author
+          example: Robert C. Martin
+      description: Summary response representation of a book containing essential
+        identification details
+    BookView:
+      required:
+      - author
+      - availableItems
+      - id
+      - publicationDate
+      - title
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the book
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        title:
+          type: string
+          description: Title of the book
+          example: Clean Architecture
+        author:
+          type: string
+          description: Full name of the book's author
+          example: Robert C. Martin
+        publicationDate:
+          type: string
+          description: Original publication date of the book
+          format: date
+          example: 2017-09-20
+        availableItems:
+          minimum: 0
+          type: integer
+          description: Number of copies currently available for loan
+          format: int32
+          example: 8
+        physicalDetails:
+          $ref: "#/components/schemas/Physical"
+        digitalDetails:
+          $ref: "#/components/schemas/Digital"
+      description: "Detailed response representation of a book, including availability\
+        \ and format-specific metadata"
+    LoanAdminView:
+      required:
+      - bookId
+      - bookTitle
+      - creationDate
+      - id
+      - state
+      - userId
+      - userName
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the loan
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        userId:
+          type: string
+          description: Unique identifier of the user who requested the loan
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        bookId:
+          type: string
+          description: Unique identifier of the borrowed book
+          format: uuid
+          example: 987fcdeb-51a2-43d7-9012-345678901234
+        userName:
+          type: string
+          description: Username of the member who borrowed the book
+          example: jrojas_dev
+        bookTitle:
+          type: string
+          description: Title of the borrowed book
+          example: Clean Architecture
+        creationDate:
+          type: string
+          description: Date when the loan was registered
+          format: date
+          example: 2026-11-22
+        state:
+          type: string
+          description: Current status of the loan
+          enum:
+          - ACTIVE
+          - RETURNED
+          - DELETED
+      description: "Administrative response representation of a book loan record,\
+        \ including user and book identifiers"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
